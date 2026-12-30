@@ -11,6 +11,7 @@ from app.constants import (
     BOT_SIGNATURE,
     CHANNEL_LINK,
     EMOJI_ALERT,
+    EMOJI_INCIDENT,
     MEMBERSHIP_CACHE_TTL,
     TELEGRAM_CAPTION_MAX_LENGTH,
     TELEGRAM_MAX_FILE_SIZE,
@@ -241,6 +242,22 @@ def notify_admin_error(bot, user_id: int, username: str, action: str, error: Exc
             bot.send_message(admin_id, message, parse_mode="HTML")
         except Exception:
             logging.debug("Не удалось уведомить админа %s об ошибке", admin_id)
+
+
+def notify_admin_info(bot, text: str) -> None:
+    """Информационное уведомление админам БЕЗ канала «Ошибка бота».
+
+    Для событий, которые не являются сбоем (например, жалоба пользователя
+    на воспроизведение): заголовка «Ошибка бота» и traceback нет — раньше
+    жалобы шли через notify_admin_error с фабричным Exception(url), и админ
+    получал «NoneType: None» вместо сути. Динамические значения в text
+    экранирует вызывающий код (уведомление шлётся с parse_mode=HTML).
+    """
+    for admin_id in ADMIN_IDS:
+        try:
+            bot.send_message(admin_id, text, parse_mode="HTML")
+        except Exception:
+            logging.debug("Не удалось уведомить админа %s информационным сообщением", admin_id)
 
 
 # --- Кэш подписок ---

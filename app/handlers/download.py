@@ -42,6 +42,7 @@ from app.constants import (
     EMOJI_DONE,
     EMOJI_ERROR,
     EMOJI_HOURGLASS,
+    EMOJI_INCIDENT,
     EMOJI_RETRY,
     EMOJI_WARNING,
     EMOJI_ZAP,
@@ -92,6 +93,7 @@ from app.utils import (
     is_youtube_url,
     notify_admin_cookies_expired,
     notify_admin_error,
+    notify_admin_info,
     send_with_retry,
 )
 
@@ -2159,19 +2161,26 @@ def register_download_handlers(ctx) -> None:
             "Спасибо за обратную связь! Мы зафиксировали проблему "
             f"(#{incident_id}) и обязательно её изучим.",
         )
-        # Уведомляем админов
-        platform = meta.get("platform") or "?"
-        codec = meta.get("codec") or "?"
-        resolution = meta.get("resolution") or "?"
+        # Уведомляем админов. Это ЖАЛОБА пользователя, а не сбой бота: шлём
+        # информационным уведомлением без «Ошибка бота» и traceback — раньше
+        # фабричный Exception(url) и format_exc() вне except давали админу
+        # «NoneType: None» вместо сути (инцидент #4, 29.12.2026).
+        platform = html_mod.escape(meta.get("platform") or "?")
+        codec = html_mod.escape(meta.get("codec") or "?")
+        resolution = html_mod.escape(meta.get("resolution") or "?")
+        url = html_mod.escape(meta.get("url") or "")
         user_row = storage.get_user(call.from_user.id)
         username = ""
         if user_row:
             username = user_row[1] or user_row[2] or ""
-        notify_admin_error(
-            bot, call.from_user.id, username,
-            f"Инцидент #{incident_id}: видео не воспроизводится "
-            f"({platform}, кодек={codec}, {resolution}p)",
-            Exception(meta.get("url", "")),
+        username_esc = html_mod.escape(username)
+        notify_admin_info(
+            bot,
+            f"{EMOJI_INCIDENT} <b>Жалоба на воспроизведение</b> (инцидент #{incident_id})\n\n"
+            f"👤 Пользователь: {call.from_user.id}"
+            + (f" (@{username_esc})" if username_esc else "")
+            + f"\n📋 Платформа: {platform}, кодек={codec}, {resolution}p"
+            + (f"\n🔗 {url}" if url else ""),
         )
 
     # --- Обработчик перекодирования по запросу ---
